@@ -4,10 +4,7 @@ import { useEffect, useRef, useCallback } from "react";
 import { useTimerStore } from "./use-timer-store";
 import type { FixedShiftDuration } from "@/types";
 
-const DEMO_USER_ID = "demo-user-001";
-const DEMO_ORG_ID = "demo-org-001";
-
-export function useTimer() {
+export function useTimer(userId: string | null = null) {
   const store = useTimerStore();
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -26,36 +23,34 @@ export function useTimer() {
     };
   }, [store.isRunning]);
 
-  // Rehydrate elapsed time from persisted start time
   useEffect(() => {
-    if (store.isRunning && store.currentSession) {
-      const start = new Date(store.currentSession.startTime).getTime();
-      const now = Date.now();
-      const drift = Math.floor((now - start) / 1000);
-      if (Math.abs(drift - store.elapsedSeconds) > 2) {
-        useTimerStore.setState({ elapsedSeconds: drift });
-      }
+    if (userId) {
+      useTimerStore.getState().apiRehydrate(userId);
     }
-  }, [store.isRunning, store.currentSession, store.elapsedSeconds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
 
-  const start = useCallback(() => {
-    store.startSession(DEMO_USER_ID, DEMO_ORG_ID);
-  }, [store]);
-
-  const startFixed = useCallback(
-    (duration: FixedShiftDuration) => {
-      store.startFixedShift(DEMO_USER_ID, duration, DEMO_ORG_ID);
+  const start = useCallback(
+    async (userId: string, projectId: string, orgId: string) => {
+      await store.apiStart(userId, projectId, orgId);
     },
     [store]
   );
 
-  const stop = useCallback(() => {
-    store.stopSession();
+  const startFixed = useCallback(
+    async (userId: string, projectId: string, orgId: string, duration: FixedShiftDuration) => {
+      await store.apiStart(userId, projectId, orgId, duration);
+    },
+    [store]
+  );
+
+  const stop = useCallback(async () => {
+    await store.apiStop();
   }, [store]);
 
   const submitReport = useCallback(
-    (content: string) => {
-      return store.submitReport(content);
+    async (content: string) => {
+      return store.apiSubmitReport(content);
     },
     [store]
   );
@@ -66,6 +61,8 @@ export function useTimer() {
     elapsedSeconds: store.elapsedSeconds,
     currentSession: store.currentSession,
     fixedShiftTarget: store.fixedShiftTarget,
+    isLoading: store.isLoading,
+    error: store.error,
     start,
     startFixed,
     stop,

@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS
+// -----------------------------------------------------------------------------
+enum OrgRole {
+  ORG_ADMIN
+  ORG_MEMBER
+}
+
+enum ProjectRole {
+  PROJECT_MANAGER
+  FREELANCER
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum SessionStatus {
+  RUNNING
+  PENDING_REPORT
+  COMPLETED
+  REJECTED
+}
+
+// -----------------------------------------------------------------------------
+// MODELS
+// -----------------------------------------------------------------------------
+model Organisation {
+  id           String   @id @default(cuid())
+  name         String
+  baseCurrency String   @default("USD") @map("base_currency")
+  settings     Json? // { slackWebhook, discordWebhook, etc. }
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  members      OrgMember[]
+  projects     Project[]
+  workSessions WorkSession[]
+
+  @@map("organisations")
+}
+
+model User {
+  id                String   @id @default(cuid())
+  externalId        String?  @unique @map("external_id")
+  email             String   @unique
+  fullName          String?  @map("full_name")
+  timezone          String   @default("UTC")
+  role              String?
+  companyName       String?  @map("company_name")
+  avatarUrl         String?  @map("avatar_url")
+  jobTitle          String?  @map("job_title")
+  bio               String?
+  skills            String[] @default([])
+  githubUrl         String?  @map("github_url")
+  linkedinUrl       String?  @map("linkedin_url")
+  portfolioUrl      String?  @map("portfolio_url")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  orgMemberships     OrgMember[]
+  projectMemberships ProjectMember[]
+  workSessions       WorkSession[]
+
+  @@map("users")
+}
+
+model OrgMember {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  orgId     String   @map("org_id")
+  role      OrgRole  @default(ORG_MEMBER)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organisation Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+  @@map("org_members")
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  orgId       String        @map("org_id")
+  name        String
+  description String?
+  status      ProjectStatus @default(ACTIVE)
+  budgetLimit Float?        @map("budget_limit")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  organisation Organisation    @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  members      ProjectMember[]
+  workSessions WorkSession[]
+  invites      ProjectInvite[]
+
+  @@map("projects")
+}
+
+model ProjectInvite {
+  id         String   @id @default(cuid())
+  projectId  String   @map("project_id")
+  email      String
+  hourlyRate Float    @map("hourly_rate")
+  token      String   @unique @default(cuid())
+  isUsed     Boolean  @default(false)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@map("project_invites")
+}
+
+model ProjectMember {
+  id        String      @id @default(cuid())
+  userId    String      @map("user_id")
+  projectId String      @map("project_id")
+  role      ProjectRole @default(FREELANCER)
+
+  // Specific overrides for this user inside this project
+  hourlyRate Float?  @map("hourly_rate")
+  currency   String?
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+  @@map("project_members")
+}
+
+model WorkSession {
+  id        String  @id @default(cuid())
+  userId    String  @map("user_id")
+  projectId String? @map("project_id")
+  orgId     String  @map("org_id")
+
+  startTime       DateTime      @map("start_time")
+  endTime         DateTime?     @map("end_time")
+  status          SessionStatus @default(RUNNING)
+  durationSeconds Int?          @map("duration_seconds")
+
+  // Financial Snapshot Core
+  hourlyRateAtTimestamp Float?  @map("hourly_rate_at_timestamp")
+  localCurrencyCode     String? @map("local_currency_code")
+  localAmount           Float?  @map("local_amount")
+  exchangeRateToBase    Float?  @map("exchange_rate_to_base")
+  baseAmount            Float?  @map("base_amount")
+
+  // Compliance & Auditing
+  reportContent   String? @map("report_content")
+  rejectionReason String? @map("rejection_reason")
+  metadata        Json? // Analytics / Hardware Audit logs
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project      Project?     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  organisation Organisation @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  // Critical indexes for analytical query performance
+  @@index([startTime])
+  @@index([userId])
+  @@index([projectId])
+  @@index([orgId])
+  @@map("work_sessions")
+}

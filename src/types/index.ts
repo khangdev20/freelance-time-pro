@@ -1,15 +1,14 @@
-export type UserRole = "ADMIN" | "USER";
-
-export type SessionStatus = "RUNNING" | "PENDING_REPORT" | "COMPLETED";
+export type OrgRole = "ORG_ADMIN" | "ORG_MEMBER";
+export type ProjectRole = "PROJECT_MANAGER" | "FREELANCER";
+export type SessionStatus = "RUNNING" | "PENDING_REPORT" | "COMPLETED" | "REJECTED";
 
 export interface User {
   id: string;
   email: string;
-  name: string | null;
-  role: UserRole;
-  hourlyRate: number;
-  currencyCode: string;
-  orgId: string | null;
+  fullName: string | null;
+  timezone: string;
+  defaultHourlyRate: number;
+  defaultCurrency: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -18,18 +17,18 @@ export interface Organisation {
   id: string;
   name: string;
   baseCurrency: string;
-  slackWebhook: string | null;
-  discordWebhook: string | null;
+  settings: any;
   createdAt: Date;
   updatedAt: Date;
 }
 
-export interface Group {
+export interface Project {
   id: string;
-  name: string;
   orgId: string;
-  slackWebhook: string | null;
-  discordWebhook: string | null;
+  name: string;
+  description: string | null;
+  status: "ACTIVE" | "ARCHIVED";
+  budgetLimit: number | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -37,14 +36,20 @@ export interface Group {
 export interface WorkSession {
   id: string;
   userId: string;
-  orgId: string | null;
+  projectId: string | null;
+  orgId: string;
   startTime: Date;
   endTime: Date | null;
   status: SessionStatus;
-  reportContent: string | null;
   durationSeconds: number | null;
-  costInLocalCurrency: number | null;
-  costInBaseCurrency: number | null;
+  hourlyRateAtTimestamp: number | null;
+  localCurrencyCode: string | null;
+  localAmount: number | null;
+  exchangeRateToBase: number | null;
+  baseAmount: number | null;
+  reportContent: string | null;
+  rejectionReason: string | null;
+  metadata: any | null;
   createdAt: Date;
   updatedAt: Date;
 }
