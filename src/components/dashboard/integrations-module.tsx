@@ -61,7 +61,7 @@ function IntegrationCard({
 
 export function IntegrationsModule() {
   return (
-    <div className="grid grid-cols-2 gap-6 h-full">
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 h-full">
       <IntegrationCard
         name="Slack"
         description="Check-in/out notifications"

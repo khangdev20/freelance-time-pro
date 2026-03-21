@@ -29,9 +29,21 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         workSessions: {
           where: { 
             user: { externalId: userId }, 
-            status: { in: ["COMPLETED", "REJECTED"] } 
+            status: { in: ["COMPLETED", "REJECTED", "PENDING_REVIEW"] } 
           },
           orderBy: { endTime: "desc" },
+          select: {
+            id: true,
+            startTime: true,
+            endTime: true,
+            status: true,
+            durationSeconds: true,
+            reportContent: true,
+            rejectionReason: true,
+            localAmount: true,
+            baseAmount: true,
+            localCurrencyCode: true,
+          }
         }
       }
     });
@@ -43,9 +55,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const approvedStatuses = new Set(["COMPLETED", "APPROVED"]);
     const completedSessions = project.workSessions.filter((s: any) => approvedStatuses.has(s.status));
     const totalSeconds = completedSessions.reduce((acc: number, s: any) => acc + (s.durationSeconds || 0), 0);
-    const totalHoursRaw = totalSeconds / 3600;
-    const projectRate = project.members[0]?.hourlyRate || 0;
-    const totalEarned = totalHoursRaw * projectRate;
+    const totalEarned = completedSessions.reduce((acc: number, s: any) => acc + (s.localAmount ?? s.baseAmount ?? 0), 0);
     const lastSessionDate = completedSessions.length > 0 ? completedSessions[0].endTime : null;
     const lastSessionDuration = completedSessions.length > 0 ? completedSessions[0].durationSeconds : null;
 
@@ -53,6 +63,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
        project: {
           id: project.id,
           name: project.name,
+          currency: project.currency || "USD",
           orgName: project.organisation.name,
           hourlyRate: project.members[0]?.hourlyRate || 0,
           createdAt: project.members[0]?.createdAt || project.createdAt,

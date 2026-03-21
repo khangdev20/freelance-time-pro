@@ -13,9 +13,16 @@ interface EditorProps {
   onChange: (html: string, text: string) => void;
   placeholder?: string;
   disabled?: boolean;
+  showToolbar?: boolean;
 }
 
-export function Editor({ value, onChange, placeholder, disabled }: EditorProps) {
+export function Editor({
+  value,
+  onChange,
+  placeholder,
+  disabled,
+  showToolbar = true,
+}: EditorProps) {
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -56,54 +63,56 @@ export function Editor({ value, onChange, placeholder, disabled }: EditorProps) 
 
   return (
     <div className="flex flex-col border border-input rounded-md overflow-hidden bg-card focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2">
-      <div className="flex items-center gap-1 border-b border-border bg-muted/50 p-1.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => editor.chain().focus().toggleBold().run()}
-          className={`h-8 w-8 p-0 ${editor.isActive("bold") ? "bg-muted" : ""}`}
-        >
-          <Bold className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => editor.chain().focus().toggleItalic().run()}
-          className={`h-8 w-8 p-0 ${editor.isActive("italic") ? "bg-muted" : ""}`}
-        >
-          <Italic className="h-4 w-4" />
-        </Button>
-        <div className="w-[1px] h-4 bg-border mx-1" />
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => editor.chain().focus().toggleBulletList().run()}
-          className={`h-8 w-8 p-0 ${editor.isActive("bulletList") ? "bg-muted" : ""}`}
-        >
-          <List className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => editor.chain().focus().toggleOrderedList().run()}
-          className={`h-8 w-8 p-0 ${editor.isActive("orderedList") ? "bg-muted" : ""}`}
-        >
-          <ListOrdered className="h-4 w-4" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => editor.chain().focus().toggleTaskList().run()}
-          className={`h-8 w-8 p-0 ${editor.isActive("taskList") ? "bg-muted" : ""}`}
-        >
-          <CheckSquare className="h-4 w-4" />
-        </Button>
-      </div>
+      {showToolbar && !disabled && (
+        <div className="flex items-center gap-1 border-b border-border bg-muted/50 p-1.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => editor.chain().focus().toggleBold().run()}
+            className={`h-8 w-8 p-0 ${editor.isActive("bold") ? "bg-muted" : ""}`}
+          >
+            <Bold className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+            className={`h-8 w-8 p-0 ${editor.isActive("italic") ? "bg-muted" : ""}`}
+          >
+            <Italic className="h-4 w-4" />
+          </Button>
+          <div className="w-px h-4 bg-border mx-1" />
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+            className={`h-8 w-8 p-0 ${editor.isActive("bulletList") ? "bg-muted" : ""}`}
+          >
+            <List className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => editor.chain().focus().toggleOrderedList().run()}
+            className={`h-8 w-8 p-0 ${editor.isActive("orderedList") ? "bg-muted" : ""}`}
+          >
+            <ListOrdered className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => editor.chain().focus().toggleTaskList().run()}
+            className={`h-8 w-8 p-0 ${editor.isActive("taskList") ? "bg-muted" : ""}`}
+          >
+            <CheckSquare className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
       <div className="relative">
         <EditorContent editor={editor} />
         {editor.isEmpty && placeholder && (

@@ -4,16 +4,25 @@ import { DollarSign, TrendingUp, ArrowUpRight, Coins } from "lucide-react";
 import { MotionCard } from "@/components/ui/motion-card";
 import { Badge } from "@/components/ui/badge";
 import { useTimer } from "@/hooks/use-timer";
-import { formatCurrency, calculateCost } from "@/lib/utils";
+import { formatCurrency, calculateCost, formatCurrencyBreakdown } from "@/lib/utils";
 
-export function EarningsSession({ todayTotal = 0, projects = [] }: { todayTotal?: number, projects?: any[] }) {
+export function EarningsSession({
+  totalsByCurrency = {},
+  projects = [],
+}: {
+  totalsByCurrency?: Record<string, number>;
+  projects?: any[];
+}) {
   const { isRunning, elapsedSeconds, currentSession } = useTimer();
   
   // Find hourly rate based on active session if any, otherwise default to 0
   const activeProject = currentSession ? projects.find(p => p.id === currentSession.projectId) : null;
   const hourlyRate = activeProject?.hourlyRate || 0;
+  const activeCurrency = activeProject?.currency || "USD";
   
   const liveCost = calculateCost(elapsedSeconds, hourlyRate);
+  const liveTotalsByCurrency = { ...totalsByCurrency };
+  liveTotalsByCurrency[activeCurrency] = (liveTotalsByCurrency[activeCurrency] || 0) + liveCost;
 
   return (
     <MotionCard className="flex flex-col justify-between h-full">
@@ -34,26 +43,32 @@ export function EarningsSession({ todayTotal = 0, projects = [] }: { todayTotal?
           Session Earnings
         </p>
         <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">
-          {formatCurrency(liveCost, "USD")}
+          {formatCurrency(liveCost, activeCurrency)}
         </p>
         <p className="mt-1 text-xs text-muted-foreground/70">
-          at {formatCurrency(hourlyRate, "USD")}/hr
+          at {formatCurrency(hourlyRate, activeCurrency)}/hr
         </p>
       </div>
 
       <div className="border-t border-border px-6 py-3">
         <div className="flex items-center justify-between">
           <span className="text-xs text-muted-foreground">Today total</span>
-          <span className="text-sm font-semibold">
-            {formatCurrency(todayTotal + liveCost, "USD")}
-          </span>
+          <span className="text-xs font-semibold">{formatCurrencyBreakdown(liveTotalsByCurrency)}</span>
         </div>
       </div>
     </MotionCard>
   );
 }
 
-export function EarningsMonthly({ monthlyEarned = 0 }: { monthlyEarned?: number }) {
+export function EarningsMonthly({
+  monthlyEarnedByCurrency = {},
+}: {
+  monthlyEarnedByCurrency?: Record<string, number>;
+}) {
+  const breakdown = formatCurrencyBreakdown(monthlyEarnedByCurrency);
+  const primaryCurrency = Object.keys(monthlyEarnedByCurrency)[0] || "USD";
+  const primaryAmount = monthlyEarnedByCurrency[primaryCurrency] || 0;
+
   return (
     <MotionCard className="flex flex-col justify-between h-full">
       <div className="p-6">
@@ -70,16 +85,16 @@ export function EarningsMonthly({ monthlyEarned = 0 }: { monthlyEarned?: number 
         <p className="text-sm font-medium text-muted-foreground">
           {new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(new Date())}
         </p>
-        <p className="mt-1 text-3xl font-bold tracking-tight">
-          {formatCurrency(monthlyEarned, "USD")}
+        <p className="mt-1 text-xl font-bold tracking-tight">
+          {breakdown}
         </p>
       </div>
 
       <div className="border-t border-border">
         <div className="flex items-center justify-between px-6 py-2.5">
-          <span className="text-xs text-muted-foreground">US Dollar</span>
+          <span className="text-xs text-muted-foreground">{primaryCurrency} primary</span>
           <span className="text-sm font-medium tabular-nums">
-            {formatCurrency(monthlyEarned, "USD")}
+            {formatCurrency(primaryAmount, primaryCurrency)}
           </span>
         </div>
       </div>

@@ -1,6 +1,7 @@
 export type OrgRole = "ORG_ADMIN" | "ORG_MEMBER";
 export type ProjectRole = "PROJECT_MANAGER" | "FREELANCER";
-export type SessionStatus = "RUNNING" | "PENDING_REPORT" | "COMPLETED" | "REJECTED";
+export type CurrencyCode = "USD" | "EUR" | "VND";
+export type SessionStatus = "RUNNING" | "PENDING_REPORT" | "PENDING_REVIEW" | "COMPLETED" | "REJECTED";
 
 export interface User {
   id: string;
@@ -28,6 +29,7 @@ export interface Project {
   name: string;
   description: string | null;
   status: "ACTIVE" | "ARCHIVED";
+  currency: CurrencyCode;
   budgetLimit: number | null;
   createdAt: Date;
   updatedAt: Date;

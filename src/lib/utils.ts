@@ -17,12 +17,37 @@ export function formatDuration(totalSeconds: number): string {
   ].join(":");
 }
 
+const CURRENCY_LOCALE_MAP: Record<string, string> = {
+  USD: "en-US",
+  EUR: "de-DE",
+  VND: "vi-VN",
+};
+
 export function formatCurrency(amount: number, currencyCode: string): string {
-  return new Intl.NumberFormat("en-US", {
+  const normalizedCurrency = (currencyCode || "USD").toUpperCase();
+  const locale = CURRENCY_LOCALE_MAP[normalizedCurrency] || "en-US";
+  const minFractionDigits = normalizedCurrency === "VND" ? 0 : 2;
+
+  return new Intl.NumberFormat(locale, {
     style: "currency",
-    currency: currencyCode,
-    minimumFractionDigits: 2,
+    currency: normalizedCurrency,
+    minimumFractionDigits: minFractionDigits,
+    maximumFractionDigits: minFractionDigits,
   }).format(amount);
+}
+
+export function formatMoneyByProjectCurrency(amount: number, projectCurrency: string): string {
+  return formatCurrency(amount, projectCurrency);
+}
+
+export function formatCurrencyBreakdown(totalsByCurrency: Record<string, number>): string {
+  const entries = Object.entries(totalsByCurrency || {}).filter(([, amount]) => Number.isFinite(amount));
+  if (entries.length === 0) return "-";
+
+  return entries
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([currency, amount]) => formatCurrency(amount, currency))
+    .join(" | ");
 }
 
 export function calculateCost(

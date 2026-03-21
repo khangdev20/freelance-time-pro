@@ -51,6 +51,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       });
 
       let hourlyRate = 0;
+      let projectCurrency = "USD";
 
       if (session.projectId) {
         const projectMember = await prisma.projectMember.findUnique({
@@ -63,6 +64,9 @@ export async function PATCH(request: Request, context: RouteContext) {
         });
         if (projectMember?.hourlyRate) {
           hourlyRate = projectMember.hourlyRate;
+        }
+        if (projectMember?.currency) {
+          projectCurrency = projectMember.currency;
         }
       }
 
@@ -90,7 +94,7 @@ export async function PATCH(request: Request, context: RouteContext) {
           baseAmount,
           exchangeRateToBase,
           hourlyRateAtTimestamp: hourlyRate,
-          localCurrencyCode: "USD",
+          localCurrencyCode: projectCurrency,
           status: "PENDING_REPORT",
         },
       });
@@ -109,17 +113,24 @@ export async function PATCH(request: Request, context: RouteContext) {
       }
 
       const { reportContent } = body as { reportContent: string };
-      
-      let safeHtml = reportContent.trim();
+
+      // --- XSS Sanitization (HARD FAIL if DOMPurify unavailable) ---
+      // Never fall through to raw HTML — reject request to prevent stored XSS.
+      let safeHtml: string;
       try {
         const DOMPurify = (await import('isomorphic-dompurify')).default;
-        safeHtml = DOMPurify.sanitize(safeHtml);
+        safeHtml = DOMPurify.sanitize((reportContent || "").trim());
       } catch (e) {
-        console.warn("DOMPurify not available, falling back to raw input");
+        console.error("[SECURITY] DOMPurify failed — rejecting report submission to prevent XSS:", e);
+        return NextResponse.json(
+          { error: "Server sanitization error. Please try again or contact support." },
+          { status: 500 }
+        );
       }
 
-      // Anti-Cheat: Strip raw HTML from TipTap to prevent invisible bypass
-      const plainText = safeHtml?.replace(/<[^>]*>?/gm, '').trim() || "";
+      // Anti-Cheat: Strip raw HTML tags from TipTap output to get plain-text length.
+      // This prevents invisible-tag bypass (e.g. submitting "<b></b>" * 50).
+      const plainText = safeHtml.replace(/<[^>]*>?/gm, '').trim();
 
       if (plainText.length < 50) {
         return NextResponse.json(
@@ -128,6 +139,8 @@ export async function PATCH(request: Request, context: RouteContext) {
         );
       }
 
+      // Status transitions to COMPLETED (= APPROVED by default).
+      // The organisation may later move this to REJECTED via the review interface.
       const updated = await prisma.workSession.update({
         where: { id },
         data: {
@@ -136,6 +149,44 @@ export async function PATCH(request: Request, context: RouteContext) {
         },
       });
 
+      return NextResponse.json({ session: updated });
+    }
+
+    if (action === "discard") {
+      // Hard-delete a PENDING_REPORT short session the freelancer chose to discard.
+      if (session.status !== "PENDING_REPORT") {
+        return NextResponse.json(
+          { error: `Cannot discard a session with status ${session.status}` },
+          { status: 400 }
+        );
+      }
+      await prisma.workSession.delete({ where: { id } });
+      return NextResponse.json({ discarded: true });
+    }
+
+    if (action === "short-review") {
+      // Save a short session (<10 min) for manual org review with freelancer justification.
+      if (session.status !== "PENDING_REPORT") {
+        return NextResponse.json(
+          { error: `Cannot submit for review from status ${session.status}` },
+          { status: 400 }
+        );
+      }
+      const { justification } = body as { justification: string };
+      const note = (justification || "").trim();
+      if (note.length < 20) {
+        return NextResponse.json(
+          { error: "Justification must be at least 20 characters." },
+          { status: 400 }
+        );
+      }
+      const updated = await prisma.workSession.update({
+        where: { id },
+        data: {
+          status: "PENDING_REVIEW",
+          shortSessionNote: note,
+        },
+      });
       return NextResponse.json({ session: updated });
     }
 

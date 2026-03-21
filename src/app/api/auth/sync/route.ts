@@ -1,12 +1,41 @@
-import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { getDb } from "@/db";
+import { createClient } from "@supabase/supabase-js";
+import { NextResponse } from "next/server";
+
+function sanitizeFullName(candidate: unknown, email: string | null): string | null {
+  if (typeof candidate !== "string") return null;
+  const trimmed = candidate.trim();
+  if (!trimmed) return null;
+  if (email && trimmed.toLowerCase() === email.toLowerCase()) return null;
+  return trimmed;
+}
+
+function resolveMetadataFullName(
+  bodyFullName: unknown,
+  userMetadata: Record<string, unknown> | null | undefined,
+  email: string
+): string | null {
+  const metadataCandidates = [
+    userMetadata?.full_name,
+    userMetadata?.name,
+    userMetadata?.display_name,
+    userMetadata?.given_name && userMetadata?.family_name
+      ? `${String(userMetadata.given_name)} ${String(userMetadata.family_name)}`
+      : null,
+  ];
+
+  return (
+    sanitizeFullName(bodyFullName, email) ||
+    metadataCandidates.map((value) => sanitizeFullName(value, email)).find(Boolean) ||
+    null
+  );
+}
 
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const { role, fullName, companyName } = body;
-    
+
     // Extract access_token from Authorization Bearer header, fallback to body payload
     const authHeader = req.headers.get("authorization");
     const access_token = authHeader ? authHeader.replace("Bearer ", "").trim() : body.access_token;
@@ -19,7 +48,7 @@ export async function POST(req: Request) {
     // Initialize Supabase using the Secure Service Role Key to bypass potential client restrictions
     // and securely validate the token via the admin SDK.
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-    
+
     const supabaseAdmin = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       serviceRoleKey,
@@ -48,22 +77,25 @@ export async function POST(req: Request) {
 
     // Map Auth metadata safely falling back to the raw JSON body inputs if metadata wasn't populated
     const finalRole = role || user_metadata?.role || "Freelancer";
-    const finalFullName = fullName || user_metadata?.full_name || email.split("@")[0];
+    const finalFullName = resolveMetadataFullName(
+      fullName,
+      user_metadata as Record<string, unknown> | undefined,
+      email
+    );
     const finalCompanyName = companyName || user_metadata?.company_name || null;
 
     const db = await getDb();
-    
+
     try {
       // Upsert the user into public.users via Prisma with transaction safety
       const dbUser = await db.$transaction(async (tx) => {
-        
+
         // Use a strictly decoupled Prisma Upsert querying externalId as the unique parameter
         const u = await tx.user.upsert({
           where: { externalId: id },
           update: {
             email,
-            role: finalRole,
-            fullName: finalFullName,
+            ...(finalFullName !== null ? { fullName: finalFullName } : {}),
             companyName: finalCompanyName,
           },
           create: {

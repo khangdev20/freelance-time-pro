@@ -24,11 +24,18 @@ enum ProjectStatus {
   ARCHIVED
 }
 
+enum CurrencyCode {
+  USD
+  EUR
+  VND
+}
+
 enum SessionStatus {
   RUNNING
   PENDING_REPORT
   COMPLETED
   REJECTED
+  PENDING_REVIEW
 }
 
 // -----------------------------------------------------------------------------
@@ -94,6 +101,7 @@ model Project {
   name        String
   description String?
   status      ProjectStatus @default(ACTIVE)
+  currency    CurrencyCode  @default(USD)
   budgetLimit Float?        @map("budget_limit")
   createdAt   DateTime      @default(now()) @map("created_at")
   updatedAt   DateTime      @updatedAt @map("updated_at")
@@ -160,6 +168,7 @@ model WorkSession {
   // Compliance & Auditing
   reportContent   String? @map("report_content")
   rejectionReason String? @map("rejection_reason")
+  shortSessionNote String? @map("short_session_note") // Freelancer justification for <10 min sessions
   metadata        Json? // Analytics / Hardware Audit logs
 
   createdAt DateTime @default(now()) @map("created_at")

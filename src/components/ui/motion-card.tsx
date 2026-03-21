@@ -13,13 +13,14 @@ type MotionCardProps = HTMLMotionProps<"div"> & {
 export function MotionCard({
   children,
   className,
-  hoverScale = 1.015,
+  hoverScale = 1,
   ...props
 }: MotionCardProps) {
   return (
     <motion.div
       whileHover={{
         scale: hoverScale,
+        y: hoverScale > 1 ? 0 : -2,
         boxShadow:
           "0 10px 40px -10px rgba(0,0,0,0.08), 0 4px 12px -2px rgba(0,0,0,0.04)",
       }}

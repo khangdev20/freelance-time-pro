@@ -24,6 +24,7 @@ export async function getInvitationDetails(token: string) {
     projectId: invite.projectId,
     projectName: invite.project.name,
     orgName: invite.project.organisation.name,
+    currency: invite.project.currency || "USD",
     hourlyRate: invite.hourlyRate,
     invitedEmail: invite.email
   };
@@ -40,9 +41,23 @@ export async function acceptInvitation(token: string, externalUserId: string) {
     return { error: "User not found. Please ensure your profile is fully synchronized." };
   }
 
-  const invite = await db.projectInvite.findUnique({
-    where: { token }
-  });
+  let invite: any;
+  try {
+    invite = await db.projectInvite.findUnique({
+      where: { token },
+      include: {
+        project: {
+          select: {
+            currency: true,
+          },
+        },
+      },
+    });
+  } catch {
+    invite = await db.projectInvite.findUnique({
+      where: { token },
+    });
+  }
 
   if (!invite || invite.isUsed) {
     return { error: "Invalid or expired invitation token." };
@@ -59,12 +74,14 @@ export async function acceptInvitation(token: string, externalUserId: string) {
       },
       update: {
         hourlyRate: invite.hourlyRate,
+        currency: invite.project?.currency || "USD",
         role: "FREELANCER"
       },
       create: {
         userId: user.id,
         projectId: invite.projectId,
         hourlyRate: invite.hourlyRate,
+        currency: invite.project?.currency || "USD",
         role: "FREELANCER"
       }
     }),

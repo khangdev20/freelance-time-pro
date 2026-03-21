@@ -55,6 +55,14 @@ export function useTimer(userId: string | null = null) {
     [store]
   );
 
+  const discard = useCallback(async () => {
+    await store.apiDiscard();
+  }, [store]);
+
+  const shortReview = useCallback(async (justification: string): Promise<boolean> => {
+    return store.apiShortReview(justification);
+  }, [store]);
+
   return {
     isRunning: store.isRunning,
     isPendingReport: store.isPendingReport,
@@ -67,5 +75,7 @@ export function useTimer(userId: string | null = null) {
     startFixed,
     stop,
     submitReport,
+    discard,
+    shortReview,
   };
 }

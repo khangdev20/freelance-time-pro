@@ -32,15 +32,15 @@ export function ProjectSelector({ projects, loading = false }: { projects: any[]
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 h-full">
+    <div className="grid h-full gap-4 md:grid-cols-2 xl:grid-cols-3">
       {projects.map((p) => (
         <MotionCard 
           key={p.id} 
-          hoverScale={1.02}
+          hoverScale={1}
           className="group cursor-pointer flex flex-col justify-between overflow-hidden relative border-border/60 hover:border-primary/50 hover:shadow-md transition-all h-full min-h-[220px]"
           onClick={() => router.push(`/freelancer/projects/${p.id}`)}
         >
-          <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-primary/40 to-primary/80 opacity-0 group-hover:opacity-100 transition-opacity" />
+          <div className="absolute top-0 inset-x-0 h-1 bg-linear-to-r from-primary/40 to-primary/80 opacity-0 group-hover:opacity-100 transition-opacity" />
           
           <div className="p-6 flex-1">
             <div className="flex items-start justify-between mb-5">
@@ -50,7 +50,7 @@ export function ProjectSelector({ projects, loading = false }: { projects: any[]
               <div className="flex flex-col items-end">
                 <span className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-0.5">Assigned Rate</span>
                 <span className="text-xl font-bold tabular-nums text-foreground flex items-center gap-0.5">
-                  {formatCurrency(p.hourlyRate, "USD")}<span className="text-xs font-normal text-muted-foreground">/hr</span>
+                  {formatCurrency(p.hourlyRate, p.currency || "USD")}<span className="text-xs font-normal text-muted-foreground">/hr</span>
                 </span>
               </div>
             </div>

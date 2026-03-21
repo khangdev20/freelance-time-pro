@@ -21,7 +21,30 @@ interface TimerStore {
   apiStart: (userId: string, projectId: string, orgId: string, fixedShiftHours?: FixedShiftDuration) => Promise<void>;
   apiStop: () => Promise<void>;
   apiSubmitReport: (content: string) => Promise<WorkSession | null>;
+  apiDiscard: () => Promise<void>;
+  apiShortReview: (justification: string) => Promise<boolean>;
   apiRehydrate: (userId: string) => Promise<void>;
+}
+
+/**
+ * Singleton rehydration guard.
+ *
+ * Multiple consumers (ReportGuard, TimerDisplay, ProjectWorkspace) all call
+ * `useTimer(userId)`, which internally calls `apiRehydrate`. Without this guard
+ * every consumer would fire a concurrent GET /api/sessions request, causing
+ * multiple state-set cycles that make isPendingReport flash true several times
+ * and can stack duplicate modals on reload.
+ *
+ * The promise is intentionally module-scoped (not inside Zustand state) so that
+ * it survives across store re-subscriptions but is reset when the userId changes.
+ */
+let _rehydratePromise: Promise<void> | null = null;
+let _rehydratedForUserId: string | null = null;
+
+/** Call this when the user logs out so the next login triggers a fresh rehydrate. */
+export function resetRehydrateCache() {
+  _rehydratePromise = null;
+  _rehydratedForUserId = null;
 }
 
 export const useTimerStore = create<TimerStore>()(
@@ -35,7 +58,7 @@ export const useTimerStore = create<TimerStore>()(
       fixedShiftTarget: null,
       isLoading: false,
       error: null,
-// ... [keeping internal unchanged]
+
       setSession: (session, fixedShiftSeconds = null) => {
         const isRunning = session.status === "RUNNING";
         const isPendingReport = session.status === "PENDING_REPORT";
@@ -179,23 +202,90 @@ export const useTimerStore = create<TimerStore>()(
         }
       },
 
-      apiRehydrate: async (userId) => {
+      apiDiscard: async () => {
+        const { currentSession } = get();
+        if (!currentSession) return;
+        set({ isLoading: true, error: null });
         try {
-          const res = await fetch(`/api/sessions?userId=${userId}`);
-          if (!res.ok) return;
-
-          const { session } = await res.json();
-          if (session) {
-            get().setSession(session);
-          } else {
-            const { isRunning, isPendingReport } = get();
-            if (isRunning || isPendingReport) {
-              get().clearSession();
-            }
-          }
+          await fetch(`/api/sessions/${currentSession.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "discard" }),
+          });
         } catch {
-          // Silent fail on rehydrate — local persisted state remains
+          // Best-effort — always clear local state so user can start fresh
+        } finally {
+          get().clearSession();
+          set({ isLoading: false });
         }
+      },
+
+      apiShortReview: async (justification) => {
+        const { currentSession } = get();
+        if (!currentSession) return false;
+        set({ isLoading: true, error: null });
+        try {
+          const res = await fetch(`/api/sessions/${currentSession.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "short-review", justification }),
+          });
+          if (!res.ok) {
+            const data = await res.json();
+            set({ error: data.error || "Failed to submit for review" });
+            return false;
+          }
+          get().clearSession();
+          return true;
+        } catch (err) {
+          set({ error: (err as Error).message });
+          return false;
+        } finally {
+          set({ isLoading: false });
+        }
+      },
+
+      /**
+       * Singleton rehydration: no matter how many components call this
+       * simultaneously for the same userId, only ONE network request fires.
+       * All parallel callers await the same promise.
+       *
+       * If the userId changes (e.g. after logout/login) the cache is busted
+       * and a fresh call is made.
+       */
+      apiRehydrate: async (userId) => {
+        // Bust cache when userId rotates (logout → login)
+        if (_rehydratedForUserId !== userId) {
+          _rehydratePromise = null;
+          _rehydratedForUserId = userId;
+        }
+
+        if (_rehydratePromise) {
+          // Another consumer already initiated a rehydrate for this userId.
+          // Await the same promise — do NOT fire a second network request.
+          return _rehydratePromise;
+        }
+
+        _rehydratePromise = (async () => {
+          try {
+            const res = await fetch(`/api/sessions?userId=${userId}`);
+            if (!res.ok) return;
+
+            const { session } = await res.json();
+            if (session) {
+              get().setSession(session);
+            } else {
+              const { isRunning, isPendingReport } = get();
+              if (isRunning || isPendingReport) {
+                get().clearSession();
+              }
+            }
+          } catch {
+            // Silent fail — local persisted state remains as fallback
+          }
+        })();
+
+        return _rehydratePromise;
       },
     }),
     {
